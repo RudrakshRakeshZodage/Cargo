@@ -2,9 +2,9 @@
 
 **One Shipment. One Connected Platform. Intelligent Logistics.**
 
-CargoConnect is a production-grade, AI-powered logistics collaboration and predictive intelligence platform that unites **Exporters**, **Freight Forwarders**, **Customs Brokers**, **Transporters**, and **Consignees** in a single synchronized operational ecosystem — eliminating silos, reducing delays, and transforming how global cargo moves.
+CargoConnect is a production-grade, AI-powered logistics collaboration and predictive intelligence platform that unites **Exporters**, **Freight Forwarders**, **Customs Brokers**, **Transporters**, and **Consignees** in a single synchronized operational ecosystem - eliminating silos, reducing delays, and transforming how global cargo moves.
 
-It combines a **FastAPI + SQLAlchemy 2.0 (SQLite)** operational backend with an in-house **Scikit-Learn ML Engine** (Random Forest delay classification, regression ETA forecasting, Isolation Forest anomaly detection, and OCR document verification) and a **React + Chart.js** enterprise interface — running completely locally with zero paid cloud infrastructure.
+
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
