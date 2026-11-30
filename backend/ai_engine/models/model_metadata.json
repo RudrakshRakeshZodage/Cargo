@@ -1,0 +1,35 @@
+{
+  "dataset_type": "Synthetic Demonstration Dataset (Logistics Multi-modal)",
+  "demonstration_notice": "Models are trained for demonstration and simulation purposes. Replaceable with real historical shipment telematics.",
+  "sample_count": 4000,
+  "features": [
+    "distance_km",
+    "mode_Ocean",
+    "mode_Air",
+    "mode_Road",
+    "mode_Rail",
+    "status_progress",
+    "remaining_tasks_count",
+    "pending_documents_count",
+    "rejected_documents_count",
+    "historical_route_delay_avg_hours",
+    "customs_held_or_rejected",
+    "customs_duration_hours",
+    "operational_exceptions_count",
+    "inactivity_hours",
+    "current_progress_pct"
+  ],
+  "classification_metrics": {
+    "accuracy": 0.8938,
+    "precision": 0.8914,
+    "recall": 0.8095,
+    "f1_score": 0.8485
+  },
+  "regression_metrics": {
+    "mae_hours": 3.301,
+    "rmse_hours": 4.18,
+    "r2_score": 0.866
+  },
+  "anomaly_contamination_rate": 0.08,
+  "trained_at": "2026-11-30T15:59:48.600625+00:00"
+}
