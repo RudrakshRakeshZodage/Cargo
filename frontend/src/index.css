@@ -4,8 +4,13 @@
 
 @layer base {
   body {
-    @apply bg-[#F4F7FC] text-[#0A192F];
+    @apply bg-[#F6F8FB] text-[#0F172A];
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3 {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
   }
 }
 
@@ -15,7 +20,7 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: #CBD5E1;
@@ -25,27 +30,33 @@
   background: #94A3B8;
 }
 
-/* Glass & Card styles */
+/* Disciplined enterprise surfaces */
 .cargo-card {
-  @apply bg-white border border-[#E2E8F0] rounded-xl shadow-sm transition-all duration-200;
-}
-.cargo-card-hover:hover {
-  @apply shadow-md border-blue-200 transform -translate-y-0.5;
+  @apply bg-white border border-[#E2E8F0] rounded-lg;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
-.ai-glow {
-  box-shadow: 0 0 15px rgba(37, 99, 235, 0.15);
+.cargo-card-interactive {
+  @apply bg-white border border-[#E2E8F0] rounded-lg transition-colors duration-150;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.cargo-card-interactive:hover {
+  @apply border-slate-300;
 }
 
 .badge-low {
-  @apply bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium;
+  @apply bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium;
 }
 .badge-medium {
-  @apply bg-amber-50 text-amber-700 border border-amber-200 font-medium;
+  @apply bg-amber-50 text-amber-800 border border-amber-200/80 font-medium;
 }
 .badge-high {
-  @apply bg-orange-50 text-orange-700 border border-orange-200 font-medium;
+  @apply bg-orange-50 text-orange-800 border border-orange-200/80 font-medium;
 }
 .badge-critical {
-  @apply bg-rose-50 text-rose-700 border border-rose-200 font-medium;
+  @apply bg-rose-50 text-rose-700 border border-rose-200/80 font-medium;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

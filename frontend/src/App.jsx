@@ -16,7 +16,7 @@ function AppContent() {
   const { activeTab } = useApp();
 
   return (
-    <div className="flex h-screen bg-[#F4F7FC] text-[#0A192F] overflow-hidden">
+    <div className="flex h-screen bg-[#F6F8FB] text-[#0F172A] overflow-hidden">
       {/* Sidebar Navigation */}
       <Sidebar />
 

@@ -1,28 +1,16 @@
 import React, { useState } from 'react';
 import { useApp, ROLES } from '../context/AppContext';
-import { 
-  CheckCircle2, 
-  ArrowRight, 
-  Sparkles, 
-  Play, 
-  RotateCcw, 
-  X, 
-  AlertCircle,
-  FileText,
-  Truck,
-  ShieldCheck,
-  BrainCircuit
-} from 'lucide-react';
+import { Check, ArrowRight, RotateCcw, X } from 'lucide-react';
 
 export default function DemoTourModal() {
-  const { 
-    isDemoTourOpen, 
-    setIsDemoTourOpen, 
-    setCurrentRole, 
-    navigateToShipment, 
-    triggerRefresh, 
+  const {
+    isDemoTourOpen,
+    setIsDemoTourOpen,
+    setCurrentRole,
+    navigateToShipment,
+    triggerRefresh,
     notify,
-    setIsChatOpen 
+    setIsChatOpen
   } = useApp();
 
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
@@ -35,124 +23,120 @@ export default function DemoTourModal() {
       title: "Exporter Creates Shipment",
       summary: "Exporter Apex Nanotech booked CG-2026-001 for lithography fab equipment from Shanghai to Rotterdam.",
       actionLabel: "Verify Booking Record",
-      instruction: "Switching role to Exporter. Inspecting the initial shipment manifest and booking requirements.",
+      instruction: "Switch role to Exporter and inspect the initial shipment manifest.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "shipment-detail");
-        notify("Step 1 Complete", "Active role switched to Exporter. Shipment CG-2026-001 manifest loaded.", "info");
+        notify("Step 1 Complete", "Role switched to Exporter. CG-2026-001 manifest loaded.", "info");
       }
     },
     {
       step: 2,
       roleId: "Freight Forwarder",
-      title: "Freight Forwarder Receives Shipment",
-      summary: "Freight Forwarder reviews slot availability on vessel CSCL Globe and confirms space booking.",
-      actionLabel: "Confirm Forwarder Handoff",
-      instruction: "Switching role to Freight Forwarder. Vessel booking and packing manifest verified.",
+      title: "Forwarder Receives Shipment",
+      summary: "Freight Forwarder reviews vessel capacity on CSCL Globe and confirms slot allocation.",
+      actionLabel: "Confirm Handoff",
+      instruction: "Switch role to Freight Forwarder to verify carrier booking allocation.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "shipment-detail");
-        notify("Step 2 Complete", "Forwarder confirmed space allocation.", "success");
+        notify("Step 2 Complete", "Vessel space allocation confirmed.", "success");
       }
     },
     {
       step: 3,
       roleId: "Customs Broker",
-      title: "Customs Broker Uploads Documentation",
-      summary: "Customs Broker uploads Commercial Invoice and Bill of Lading for regulatory compliance clearance.",
-      actionLabel: "Inspect Uploaded Documents",
-      instruction: "Navigating to AI Document Hub to inspect uploaded compliance files.",
+      title: "Broker Uploads Documents",
+      summary: "Customs Broker lodges the Commercial Invoice and Bill of Lading for export clearance.",
+      actionLabel: "Inspect Documents",
+      instruction: "Open Document Audit to review lodged compliance paperwork.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "documents");
-        notify("Step 3 Complete", "Customs documents loaded in AI Document Hub.", "info");
+        notify("Step 3 Complete", "Customs documents opened in Document Audit.", "info");
       }
     },
     {
       step: 4,
       roleId: "Customs Broker",
-      title: "AI Document Assistant Detects Missing Info",
-      summary: "AI Document Assistant flagged Commercial Invoice: 'Missing Incoterms & Declared Weight Delta (300kg)'. Status: Attention Needed.",
-      actionLabel: "Review AI Discrepancy Flag",
-      instruction: "Examining AI extraction results, missing field highlights, and legal disclaimer notice.",
+      title: "AI Flags Missing Fields",
+      summary: "Document Assistant flagged Commercial Invoice INV-8921 for missing Incoterms and a 300 kg weight discrepancy.",
+      actionLabel: "Review AI Audit Flag",
+      instruction: "Inspect extracted semantic fields and validation warning.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "documents");
-        notify("Step 4 Complete", "AI Document Assistant identified missing Incoterms specification.", "warning");
+        notify("Step 4 Complete", "Document Assistant flagged missing Incoterms field.", "warning");
       }
     },
     {
       step: 5,
       roleId: "Customs Broker",
-      title: "Customs Broker Corrects & Approves Documents",
-      summary: "Broker uploads corrected document with FOB Rotterdam Incoterms and signs off approval.",
-      actionLabel: "Execute Document Approval",
-      instruction: "Sending approval payload to backend: Updates document status to Verified, unlocks customs gate.",
+      title: "Broker Approves Document",
+      summary: "Customs Broker reconciles the Incoterms specification and signs off compliance approval.",
+      actionLabel: "Approve Commercial Invoice",
+      instruction: "Submit approval to backend, clearing the customs documentation hold.",
       execute: async () => {
-        try {
-          // Fetch documents for CG-2026-001
-          const res = await fetch('/api/documents/shipment/CG-2026-001');
-          const docs = await res.json();
-          const targetDoc = docs.find(d => d.document_type === "Commercial Invoice");
-          if (targetDoc) {
-            await fetch(`/api/documents/${targetDoc.id}/action`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                status: "Approved",
-                actor_role: "Customs Broker"
-              })
-            });
-          }
-          triggerRefresh();
-          notify("Step 5 Complete", "Customs Broker approved corrected document! Clearance bottleneck cleared.", "success");
-        } catch (e) {
-          notify("Error", "Could not approve document", "error");
+        const res = await fetch('/api/documents/shipment/CG-2026-001');
+        const docs = await res.json();
+        const targetDoc = docs.find(d => d.document_type === "Commercial Invoice");
+        if (targetDoc) {
+          await fetch(`/api/documents/${targetDoc.id}/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: "Approved", actor_role: "Customs Broker" })
+          });
         }
+        triggerRefresh();
+        notify("Step 5 Complete", "Commercial Invoice approved and customs gate updated.", "success");
       }
     },
     {
       step: 6,
       roleId: "Transporter",
-      title: "Transporter Receives Assignment",
-      summary: "Ocean Carrier & Port Transporter receives dispatch clearance for container loading at Yangshan Gate.",
-      actionLabel: "Inspect Carrier Tasks",
-      instruction: "Switching role to Transporter. Reviewing pending terminal handoff checklist.",
+      title: "Transporter Accepts Assignment",
+      summary: "Port carrier receives gate release authorization for terminal pickup at Yangshan Gate 4.",
+      actionLabel: "View Carrier Tasks",
+      instruction: "Switch role to Transporter and inspect terminal handoff tasks.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "tasks");
-        notify("Step 6 Complete", "Transporter accepted gate pickup assignment.", "info");
+        notify("Step 6 Complete", "Transporter terminal handoff tasks loaded.", "info");
       }
     },
     {
       step: 7,
       roleId: "Freight Forwarder",
-      title: "AI Model Evaluates Delay Risk",
-      summary: "Execute live ML pipeline: Random Forest predicts delay probability, regression calculates ETA offset, and Isolation Forest checks anomalies.",
-      actionLabel: "Run Live AI ML Inference",
-      instruction: "Calling POST /api/ai/analyze/CG-2026-001 to run real Scikit-Learn models and save snapshot to DB.",
+      title: "ML Model Evaluates Risk",
+      summary: "Execute Random Forest delay classification, regression ETA estimation, and Isolation Forest anomaly scan.",
+      actionLabel: "Run Live ML Pipeline",
+      instruction: "Call POST /api/ai/analyze/CG-2026-001 and persist result to database.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "shipment-detail");
         const res = await fetch('/api/ai/analyze/CG-2026-001', { method: 'POST' });
         const analysis = await res.json();
         triggerRefresh();
-        notify("Step 7 Complete: AI Model Inferred", `Delay Probability: ${analysis.delay_prediction.delay_probability}% | Risk Level: ${analysis.risk_level}`, "success");
+        notify(
+          "Step 7 Complete",
+          `Delay probability: ${analysis.delay_prediction.delay_probability}% (${analysis.risk_level} risk).`,
+          "success"
+        );
       }
     },
     {
       step: 8,
       roleId: "Freight Forwarder",
-      title: "CargoAI Recommends Preventive Actions",
-      summary: "AI Logistics Recommendation Engine generates prioritized operational mitigation steps linked to live DB.",
-      actionLabel: "Consult CargoAI Assistant",
-      instruction: "Launching CargoAI Assistant to review proactive recommendations for CG-2026-001.",
+      title: "CargoAI Recommends Actions",
+      summary: "CargoAI surfaces mitigation actions directly from the updated shipment database state.",
+      actionLabel: "Open CargoAI",
+      instruction: "Launch CargoAI Assistant to inspect recommended next actions.",
       execute: async () => {
         setIsChatOpen(true);
-        notify("Step 8 Complete", "CargoAI Assistant opened with contextual recommendations.", "info");
+        notify("Step 8 Complete", "CargoAI Assistant opened.", "info");
       }
     },
     {
       step: 9,
       roleId: "Transporter",
-      title: "Transporter Updates Status to In Transit",
-      summary: "Container vessel CSCL Globe departs Shanghai Yangshan Terminal; transporter updates status to 'In Transit'.",
-      actionLabel: "Dispatch Shipment 'In Transit'",
-      instruction: "Sending status update PATCH to backend: status='In Transit', progress=45%, location='East China Sea Corridor'.",
+      title: "Dispatch to In Transit",
+      summary: "Vessel CSCL Globe clears Yangshan terminal; transporter transitions status to In Transit.",
+      actionLabel: "Mark In Transit",
+      instruction: "Send PATCH status update with progress 45% and East China Sea coordinates.",
       execute: async () => {
         await fetch('/api/shipments/CG-2026-001/status', {
           method: 'PATCH',
@@ -162,36 +146,36 @@ export default function DemoTourModal() {
             current_location: "East China Sea Waypoint 3",
             progress_pct: 45.0,
             actor_role: "Transporter",
-            notes: "Vessel departed berth Yangshan Gate 4. Steaming toward Malacca Strait."
+            notes: "Vessel departed Yangshan Gate 4 toward Malacca Strait."
           })
         });
         triggerRefresh();
         navigateToShipment("CG-2026-001", "shipment-detail");
-        notify("Step 9 Complete", "Shipment updated to In Transit! Real-time progress recalculated.", "success");
+        notify("Step 9 Complete", "CG-2026-001 updated to In Transit.", "success");
       }
     },
     {
       step: 10,
       roleId: "Consignee",
-      title: "Shipment Progress Updates Across Platform",
-      summary: "Consignee EuroTech monitors live telematics, revised ETA predictions, and clearance milestone badges.",
-      actionLabel: "Inspect Consignee Dashboard",
-      instruction: "Switching role to Consignee. Verifying dynamic metrics and ETA certainty on AI Dashboard.",
+      title: "Platform Metrics Refresh",
+      summary: "Consignee EuroTech reviews updated fleet risk distribution and revised delivery ETA.",
+      actionLabel: "Open Intelligence Overview",
+      instruction: "Switch role to Consignee and verify live dashboard indicators.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "ai-intelligence");
-        notify("Step 10 Complete", "All dashboard indicators and risk distributions dynamically refreshed.", "info");
+        notify("Step 10 Complete", "Dashboard risk and ETA metrics updated.", "info");
       }
     },
     {
       step: 11,
       roleId: "Admin",
-      title: "Every Action Logged in Audit Timeline",
-      summary: "Immutable audit timeline records every booking event, AI inference, document approval, and status change.",
-      actionLabel: "Inspect Complete Audit Timeline",
-      instruction: "Switching to Admin. Opening shipment timeline to verify complete end-to-end event chain.",
+      title: "Verify Audit Timeline",
+      summary: "All booking events, document approvals, ML runs, and status changes are persisted chronologically.",
+      actionLabel: "Inspect Audit Timeline",
+      instruction: "Switch role to Admin and inspect the full audit log for CG-2026-001.",
       execute: async () => {
         navigateToShipment("CG-2026-001", "shipment-detail");
-        notify("Step 11 Complete: Scenario Verified", "All 11 demonstration steps successfully executed and persisted!", "success");
+        notify("Walkthrough Complete", "All 11 lifecycle steps executed and logged.", "success");
       }
     }
   ];
@@ -199,12 +183,11 @@ export default function DemoTourModal() {
   if (!isDemoTourOpen) return null;
 
   const currentStep = steps[currentStepIndex];
+  const stepRole = ROLES.find(r => r.id === currentStep.roleId);
 
   const handleExecuteStep = async () => {
     setIsRunningAction(true);
-    // Switch active role to the step's designated role
-    const r = ROLES.find(item => item.id === currentStep.roleId);
-    if (r) setCurrentRole(r);
+    if (stepRole) setCurrentRole(stepRole);
 
     try {
       await currentStep.execute();
@@ -212,53 +195,50 @@ export default function DemoTourModal() {
         setCurrentStepIndex(currentStepIndex + 1);
       }
     } catch (e) {
-      console.error(e);
+      notify("Step Error", "Failed to execute demonstration step.", "error");
     } finally {
       setIsRunningAction(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl shadow-2xl border border-[#CBD5E1] max-w-2xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-lg shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0A192F] to-[#1E3A8A] text-white p-6 flex items-start justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300">
-              <Play className="w-5 h-5 fill-current" />
+        <div className="bg-[#0B1B32] text-white px-6 py-4 flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold text-sm">End-to-End Scenario Walkthrough</h3>
+              <span className="font-mono text-[11px] bg-slate-800 text-blue-300 px-2 py-0.5 rounded border border-slate-700">
+                CG-2026-001
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base">CargoConnect Scenario Walkthrough</h3>
-                <span className="text-[10px] font-bold bg-blue-500/30 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30">CG-2026-001</span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">End-to-End Interactive Multi-Stakeholder Demonstration</p>
-            </div>
+            <p className="text-xs text-slate-300 mt-0.5">Multi-stakeholder collaboration & ML evaluation flow</p>
           </div>
           <button
             onClick={() => setIsDemoTourOpen(false)}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1 rounded text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Step Progress Bar */}
-        <div className="bg-slate-100 px-6 py-2.5 flex items-center justify-between border-b border-[#E2E8F0]">
-          <span className="text-xs font-semibold text-slate-600">
-            Step {currentStep.step} of {steps.length}: <b className="text-blue-700">{currentStep.title}</b>
+        {/* Progress Header */}
+        <div className="bg-slate-50 px-6 py-2.5 flex items-center justify-between border-b border-slate-200">
+          <span className="text-xs font-medium text-slate-700 tabular">
+            Step {currentStep.step} of {steps.length} — <strong className="text-slate-900">{currentStep.title}</strong>
           </span>
           <div className="flex gap-1">
             {steps.map((s, idx) => (
-              <div
+              <button
                 key={s.step}
                 onClick={() => setCurrentStepIndex(idx)}
-                className={`w-3.5 h-1.5 rounded-full cursor-pointer transition-all ${
+                className={`h-1.5 rounded-full transition-all ${
                   idx === currentStepIndex
-                    ? "bg-blue-600 w-6"
+                    ? "bg-blue-600 w-5"
                     : idx < currentStepIndex
-                    ? "bg-emerald-500"
-                    : "bg-slate-300"
+                    ? "bg-emerald-500 w-2.5"
+                    : "bg-slate-300 w-2.5"
                 }`}
                 title={`Step ${s.step}: ${s.title}`}
               />
@@ -266,62 +246,61 @@ export default function DemoTourModal() {
           </div>
         </div>
 
-        {/* Body Content */}
+        {/* Body */}
         <div className="p-6 space-y-4">
-          <div className="flex items-center gap-3 bg-blue-50/70 border border-blue-200/80 p-3.5 rounded-2xl text-xs">
-            <span className="text-xl">
-              {ROLES.find(r => r.id === currentStep.roleId)?.avatar || "👤"}
+          <div className="flex items-center gap-3 bg-[#F0F7FF] border border-blue-200/70 p-3.5 rounded-md">
+            <span className={`w-8 h-8 rounded-md text-xs font-semibold flex items-center justify-center shrink-0 ${stepRole?.badgeClass || "bg-slate-800 text-white"}`}>
+              {stepRole?.initials || "OP"}
             </span>
             <div>
-              <div className="font-bold text-blue-950">Active Stakeholder: {currentStep.roleId}</div>
-              <div className="text-blue-800 text-[11px]">{currentStep.instruction}</div>
+              <div className="text-xs font-semibold text-slate-900">Stakeholder Role: {currentStep.roleId}</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">{currentStep.instruction}</div>
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-            <div className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Scenario Narrative</div>
-            <p className="text-xs text-slate-700 leading-relaxed font-medium">{currentStep.summary}</p>
+          <div className="bg-slate-50 border border-slate-200 rounded-md p-4">
+            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Scenario Context</div>
+            <p className="text-xs text-slate-700 leading-relaxed">{currentStep.summary}</p>
           </div>
 
-          {/* Quick jump step picker */}
-          <div className="grid grid-cols-4 gap-1.5 pt-1">
+          <div className="grid grid-cols-4 gap-1.5">
             {steps.map((s, idx) => (
               <button
                 key={s.step}
                 onClick={() => setCurrentStepIndex(idx)}
-                className={`text-[10px] p-2 rounded-xl border text-left font-semibold transition-all ${
+                className={`text-[10px] p-2 rounded-md border text-left transition-colors ${
                   idx === currentStepIndex
-                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                    ? "bg-[#0B1B32] text-white border-[#0B1B32]"
                     : idx < currentStepIndex
                     ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between font-semibold tabular">
                   <span>Step {s.step}</span>
-                  {idx < currentStepIndex && <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />}
+                  {idx < currentStepIndex && <Check className="w-3 h-3 text-emerald-600" />}
                 </div>
-                <div className="truncate text-[9px] opacity-80 mt-0.5">{s.title}</div>
+                <div className="truncate opacity-80 mt-0.5">{s.title}</div>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Footer controls */}
-        <div className="p-6 bg-slate-50 border-t border-[#E2E8F0] flex items-center justify-between">
+        {/* Footer */}
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
           <button
             onClick={() => setCurrentStepIndex(0)}
-            className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800"
+            className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Restart Tour</span>
+            <span>Restart</span>
           </button>
 
           <div className="flex items-center gap-2">
             {currentStepIndex > 0 && (
               <button
                 onClick={() => setCurrentStepIndex(currentStepIndex - 1)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-white"
+                className="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 Previous
               </button>
@@ -329,16 +308,10 @@ export default function DemoTourModal() {
             <button
               onClick={handleExecuteStep}
               disabled={isRunningAction}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#1D4ED8] hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
             >
-              {isRunningAction ? (
-                <span>Executing Step...</span>
-              ) : (
-                <>
-                  <span>{currentStep.actionLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
-              )}
+              <span>{isRunningAction ? "Executing..." : currentStep.actionLabel}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

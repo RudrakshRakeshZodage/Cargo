@@ -71,6 +71,20 @@ class TimelineEventOut(BaseModel):
     class Config:
         from_attributes = True
 
+class AIAnalysisHistoryOut(BaseModel):
+    id: str
+    shipment_id: str
+    risk_score: float
+    risk_level: str
+    delay_probability: float
+    predicted_delay_hours: float
+    original_eta: datetime
+    predicted_eta: datetime
+    analyzed_at: datetime
+
+    class Config:
+        from_attributes = True
+
 class ShipmentBase(BaseModel):
     id: str
     title: str
@@ -117,6 +131,7 @@ class ShipmentOut(ShipmentBase):
     tasks: List[TaskOut] = []
     documents: List[DocumentOut] = []
     timeline_events: List[TimelineEventOut] = []
+    ai_analyses: List[AIAnalysisHistoryOut] = []
 
     class Config:
         from_attributes = True

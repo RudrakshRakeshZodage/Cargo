@@ -186,6 +186,26 @@ def seed_database():
     for ev in timeline_001:
         db.add(ev)
 
+    # Seed historical AI analysis trend points for CG-2026-001
+    history_001 = [
+        (now - timedelta(days=2), 18.0, "Low", 14.0, 0.0),
+        (now - timedelta(days=1, hours=6), 34.0, "Medium", 31.0, 6.0),
+        (now - timedelta(hours=13), 58.0, "High", 61.5, 14.0),
+        (now - timedelta(hours=1), 68.5, "High", 72.0, 18.5),
+    ]
+    for ts, r_score, r_lvl, d_prob, d_hrs in history_001:
+        db.add(ShipmentAIAnalysisRecord(
+            id=str(uuid.uuid4()),
+            shipment_id="CG-2026-001",
+            risk_score=r_score,
+            risk_level=r_lvl,
+            delay_probability=d_prob,
+            predicted_delay_hours=d_hrs,
+            original_eta=cg001.estimated_delivery,
+            predicted_eta=cg001.estimated_delivery + timedelta(hours=d_hrs),
+            analyzed_at=ts
+        ))
+
     # ==========================================
     # 2. ADDITIONAL REALISTIC SHIPMENTS
     # ==========================================
@@ -420,6 +440,30 @@ def seed_database():
             created_at=s.departure_date + timedelta(hours=4)
         )
         db.add(ev)
+
+        # Baseline + recent AI risk snapshot for each shipment
+        db.add(ShipmentAIAnalysisRecord(
+            id=str(uuid.uuid4()),
+            shipment_id=s.id,
+            risk_score=max(8.0, round(s.risk_score * 0.55, 1)),
+            risk_level="Low" if s.risk_score * 0.55 < 25 else "Medium",
+            delay_probability=max(5.0, round(s.delay_probability * 0.6, 1)),
+            predicted_delay_hours=max(0.0, round(s.predicted_delay_hours * 0.4, 1)),
+            original_eta=s.estimated_delivery,
+            predicted_eta=s.estimated_delivery + timedelta(hours=max(0.0, s.predicted_delay_hours * 0.4)),
+            analyzed_at=s.departure_date + timedelta(hours=2)
+        ))
+        db.add(ShipmentAIAnalysisRecord(
+            id=str(uuid.uuid4()),
+            shipment_id=s.id,
+            risk_score=s.risk_score,
+            risk_level=s.risk_level,
+            delay_probability=s.delay_probability,
+            predicted_delay_hours=s.predicted_delay_hours,
+            original_eta=s.estimated_delivery,
+            predicted_eta=s.predicted_eta,
+            analyzed_at=now - timedelta(hours=2)
+        ))
 
     db.commit()
     db.close()

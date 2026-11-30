@@ -1,105 +1,116 @@
 import React from 'react';
 import { useApp, ROLES } from '../context/AppContext';
-import { 
-  Sparkles, 
-  Package, 
-  FileText, 
-  CheckSquare, 
-  PlayCircle, 
-  Settings, 
-  Layers, 
+import {
+  Activity,
+  Package,
+  FileText,
+  CheckSquare,
+  Play,
+  SlidersHorizontal,
   ChevronDown,
-  BrainCircuit,
-  Bot
+  MessageSquare,
+  Compass
 } from 'lucide-react';
 
 export default function Sidebar() {
   const { activeTab, setActiveTab, currentRole, setCurrentRole, setIsDemoTourOpen, setIsChatOpen } = useApp();
 
-  const navItems = [
-    { id: "ai-intelligence", label: "AI Intelligence", icon: Sparkles, badge: "CORE AI" },
-    { id: "shipments", label: "Shipments", icon: Package },
-    { id: "documents", label: "AI Document Hub", icon: FileText },
-    { id: "tasks", label: "Task Coordination", icon: CheckSquare },
-    { id: "settings", label: "AI Models & Config", icon: Settings },
+  const intelligenceNav = [
+    { id: "ai-intelligence", label: "Intelligence Overview", icon: Activity },
   ];
 
+  const operationsNav = [
+    { id: "shipments", label: "Shipments", icon: Package },
+    { id: "documents", label: "Document Audit", icon: FileText },
+    { id: "tasks", label: "Tasks & Handoffs", icon: CheckSquare },
+  ];
+
+  const systemNav = [
+    { id: "settings", label: "Models & Settings", icon: SlidersHorizontal },
+  ];
+
+  const renderNavButton = (item) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id || (activeTab === "shipment-detail" && item.id === "shipments");
+    return (
+      <button
+        key={item.id}
+        onClick={() => setActiveTab(item.id)}
+        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-colors ${
+          isActive
+            ? "bg-[#EFF6FF] text-[#1D4ED8] font-semibold"
+            : "text-slate-600 font-medium hover:text-[#0F172A] hover:bg-slate-100/70"
+        }`}
+      >
+        <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#1D4ED8]" : "text-slate-400"}`} strokeWidth={1.75} />
+        <span className="truncate">{item.label}</span>
+      </button>
+    );
+  };
+
   return (
-    <aside className="w-64 bg-white border-r border-[#E2E8F0] flex flex-col h-screen sticky top-0 select-none z-20">
-      {/* Brand Header */}
-      <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-[#0A192F] text-base tracking-tight">CargoConnect</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">AI</span>
-            </div>
-            <p className="text-[11px] text-slate-500 font-medium">Logistics Intelligence</p>
+    <aside className="w-60 bg-white border-r border-slate-200 flex flex-col h-screen sticky top-0 select-none z-20 shrink-0">
+      {/* Brand Mark */}
+      <div className="h-14 px-4 border-b border-slate-200 flex items-center gap-2.5">
+        <div className="w-7 h-7 rounded-md bg-[#0B1B32] flex items-center justify-center text-white shrink-0">
+          <Compass className="w-4 h-4 text-blue-400" strokeWidth={2} />
+        </div>
+        <div className="leading-none">
+          <div className="font-bold text-[#0F172A] text-sm tracking-tight">CargoConnect</div>
+          <div className="text-[10px] font-medium text-slate-500 mt-0.5">Logistics Operations</div>
+        </div>
+      </div>
+
+      {/* Navigation Sections */}
+      <div className="flex-1 py-4 px-3 space-y-5 overflow-y-auto">
+        <div>
+          <div className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Analytics</div>
+          <div className="space-y-0.5">{intelligenceNav.map(renderNavButton)}</div>
+        </div>
+
+        <div>
+          <div className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Operations</div>
+          <div className="space-y-0.5">{operationsNav.map(renderNavButton)}</div>
+        </div>
+
+        <div>
+          <div className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Configuration</div>
+          <div className="space-y-0.5">{systemNav.map(renderNavButton)}</div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100">
+          <div className="px-3 mb-2 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Workspace Tools</div>
+          <div className="space-y-1.5">
+            <button
+              onClick={() => setIsDemoTourOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left bg-[#F0F7FF] border border-blue-200/70 hover:border-blue-300 text-[#1E3A8A] transition-colors"
+            >
+              <Play className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold leading-tight">Walkthrough Tour</div>
+                <div className="text-[10px] text-slate-500 truncate mt-0.5">Scenario CG-2026-001</div>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setIsChatOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold leading-tight">CargoAI Assistant</div>
+                <div className="text-[10px] text-slate-500 truncate mt-0.5">Query shipment database</div>
+              </div>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Main Navigation */}
-      <div className="flex-1 py-5 px-3 space-y-1 overflow-y-auto">
-        <div className="px-3 mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Platform Modules</div>
-        {navItems.map(item => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id || (activeTab === "shipment-detail" && item.id === "shipments");
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                isActive
-                  ? "bg-blue-50 text-blue-700 font-semibold shadow-sm border border-blue-100"
-                  : "text-slate-600 hover:text-[#0A192F] hover:bg-slate-50"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Icon className={`w-4 h-4 ${isActive ? "text-blue-600" : "text-slate-400"}`} />
-                <span>{item.label}</span>
-              </div>
-              {item.badge && (
-                <span className="text-[9px] font-extrabold tracking-wide px-1.5 py-0.5 rounded bg-blue-600 text-white shadow-xs">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        {/* Interactive End-to-End Tour Trigger */}
-        <div className="pt-5 px-3 mb-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">Interactive Demo</div>
-        <button
-          onClick={() => setIsDemoTourOpen(true)}
-          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-blue-700 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 hover:bg-blue-100/70 transition-all text-left shadow-xs"
-        >
-          <PlayCircle className="w-4 h-4 text-blue-600 animate-pulse" />
-          <div className="flex-1">
-            <div className="font-semibold text-xs">Scenario Demo</div>
-            <div className="text-[10px] text-blue-600/80">CG-2026-001 Walkthrough</div>
-          </div>
-        </button>
-
-        {/* CargoAI Quick launcher */}
-        <button
-          onClick={() => setIsChatOpen(true)}
-          className="w-full mt-2 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 transition-all text-left"
-        >
-          <Bot className="w-4 h-4 text-indigo-600" />
-          <div className="flex-1">
-            <div className="font-semibold text-xs">CargoAI Assistant</div>
-            <div className="text-[10px] text-slate-500">Query Live DB Records</div>
-          </div>
-        </button>
-      </div>
-
-      {/* Role Switcher Section in Footer */}
-      <div className="p-3.5 border-t border-[#E2E8F0] bg-slate-50/80">
-        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 px-1">Active Stakeholder Persona</div>
+      {/* Stakeholder Switcher */}
+      <div className="p-3 border-t border-slate-200 bg-slate-50/70">
+        <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5 px-0.5">
+          Active Role Perspective
+        </label>
         <div className="relative">
           <select
             value={currentRole.id}
@@ -107,19 +118,23 @@ export default function Sidebar() {
               const r = ROLES.find(item => item.id === e.target.value);
               if (r) setCurrentRole(r);
             }}
-            className="w-full appearance-none bg-white border border-[#CBD5E1] rounded-xl px-3 py-2 pr-8 text-xs font-semibold text-[#0A192F] shadow-sm hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            className="w-full appearance-none bg-white border border-slate-300 rounded-md pl-2.5 pr-7 py-1.5 text-xs font-medium text-slate-800 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 cursor-pointer"
           >
             {ROLES.map(role => (
               <option key={role.id} value={role.id}>
-                {role.avatar} {role.id} ({role.name})
+                {role.id} — {role.name}
               </option>
             ))}
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-3 pointer-events-none" />
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
         </div>
-        <div className="mt-2 text-[11px] text-slate-500 flex items-center gap-1.5 px-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-ping"></span>
-          <span>Logged in as <b>{currentRole.name}</b></span>
+        <div className="mt-2 flex items-center gap-2 px-0.5">
+          <span className={`w-5 h-5 rounded text-[10px] font-semibold flex items-center justify-center shrink-0 ${currentRole.badgeClass}`}>
+            {currentRole.initials}
+          </span>
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium text-slate-800 truncate">{currentRole.title}</div>
+          </div>
         </div>
       </div>
     </aside>

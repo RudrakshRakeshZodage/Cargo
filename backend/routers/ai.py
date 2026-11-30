@@ -1,4 +1,5 @@
 import json
+import os
 import uuid
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
@@ -8,6 +9,7 @@ from ..database import get_db
 from ..models import Shipment, ShipmentTask, ShipmentDocument, ShipmentTimelineEvent, ShipmentAIAnalysisRecord
 from ..ai_engine.inference import ai_service
 from ..ai_engine.schemas import ComprehensiveAIAnalysis
+from ..ai_engine.train_models import train_and_persist_all_models, MODELS_DIR
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -179,36 +181,28 @@ def get_dashboard_summary(db: Session = Depends(get_db)):
         "badge": "Regulatory"
     })
 
-    # Top recommendations
-    recs = [
-        {
-            "id": "REC-001",
-            "shipment_id": "CG-2026-001",
-            "title": "Re-upload Verified Commercial Invoice",
-            "priority": "High",
-            "explanation": "Missing Incoterms specification identified by AI document assistant. Re-file to expedite customs clearance.",
-            "target_role": "Customs Broker",
-            "action_label": "Review & Upload"
-        },
-        {
-            "id": "REC-002",
-            "shipment_id": "CG-2026-003",
-            "title": "Reschedule Feeder Carrier for Rotterdam Hub",
-            "priority": "Medium",
-            "explanation": "Vessel ETA revised forward by 14 hours. Coordinate terminal tractor dispatch window.",
-            "target_role": "Transporter",
-            "action_label": "Reschedule Carrier"
-        },
-        {
-            "id": "REC-003",
-            "shipment_id": "CG-2026-005",
-            "title": "Ping Driver Telematics Gateway",
-            "priority": "Medium",
-            "explanation": "Road carrier inactivity logged at 26 hours. Request GPS location beacon refresh.",
-            "target_role": "Freight Forwarder",
-            "action_label": "Send GPS Ping"
-        }
-    ]
+    # Compute live recommendations dynamically from active shipments
+    recs = []
+    priority_rank = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+    for s in shipments:
+        if s.status == "Delivered":
+            continue
+        feats = extract_shipment_features_for_ai(s, db)
+        s_recs = ai_service.recommendation_engine.generate_recommendations(feats, s.risk_level)
+        for r in s_recs:
+            if r.priority == "Low":
+                continue
+            recs.append({
+                "id": r.id,
+                "shipment_id": s.id,
+                "title": r.title,
+                "priority": r.priority,
+                "explanation": r.explanation,
+                "target_role": r.target_role,
+                "action_label": r.action_label
+            })
+    recs.sort(key=lambda item: priority_rank.get(item["priority"], 9))
+    recs = recs[:6]
 
     return {
         "overall_risk_score": avg_risk,
@@ -248,4 +242,30 @@ def execute_recommendation(payload: Dict[str, Any], db: Session = Depends(get_db
         "status": "success",
         "message": f"Recommendation '{action}' executed successfully.",
         "shipment_id": shipment_id
+    }
+
+@router.get("/model-status")
+def get_model_status():
+    meta_path = os.path.join(MODELS_DIR, "model_metadata.json")
+    if os.path.exists(meta_path):
+        with open(meta_path, "r") as f:
+            return json.load(f)
+    return {
+        "dataset_type": "Synthetic Demonstration Dataset",
+        "demonstration_notice": "Models are demonstration models.",
+        "classification_metrics": {},
+        "regression_metrics": {},
+        "anomaly_contamination_rate": 0.08
+    }
+
+@router.post("/retrain")
+def retrain_models():
+    train_and_persist_all_models()
+    ai_service.delay_predictor.load_model()
+    ai_service.eta_predictor.load_model()
+    ai_service.anomaly_detector.load_model()
+    return {
+        "status": "success",
+        "message": "ML models retrained and reloaded into inference service.",
+        "metadata": get_model_status()
     }

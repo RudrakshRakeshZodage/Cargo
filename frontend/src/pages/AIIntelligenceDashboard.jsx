@@ -1,31 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { 
-  Sparkles, 
-  AlertTriangle, 
-  Clock, 
-  ShieldAlert, 
-  TrendingUp, 
-  CheckCircle2, 
-  ArrowUpRight, 
-  RefreshCw, 
-  ChevronRight, 
-  Filter, 
-  Layers, 
-  Activity, 
-  FileCheck2, 
-  ExternalLink,
-  ShieldCheck,
-  Send
+import {
+  Chart as ChartJS,
+  ArcElement,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Tooltip,
+  Legend
+} from 'chart.js';
+import { Doughnut, Bar } from 'react-chartjs-2';
+import {
+  AlertTriangle,
+  Clock,
+  ShieldAlert,
+  ArrowUpRight,
+  RefreshCw,
+  ChevronRight,
+  Activity,
+  ArrowUpDown,
+  Play
 } from 'lucide-react';
 
+ChartJS.register(ArcElement, CategoryScale, LinearScale, BarElement, Tooltip, Legend);
+
 export default function AIIntelligenceDashboard() {
-  const { navigateToShipment, notify, refreshKey, triggerRefresh } = useApp();
+  const { navigateToShipment, notify, refreshKey, triggerRefresh, currentRole } = useApp();
   const [summary, setSummary] = useState(null);
   const [shipments, setShipments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [analyzingId, setAnalyzingId] = useState(null);
   const [filterRisk, setFilterRisk] = useState("All");
+  const [chartModeFilter, setChartModeFilter] = useState("All");
+  const [sortField, setSortField] = useState("risk_score");
+  const [sortAsc, setSortAsc] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
@@ -55,11 +63,15 @@ export default function AIIntelligenceDashboard() {
       const res = await fetch(`/api/ai/analyze/${shipmentId}`, { method: 'POST' });
       if (res.ok) {
         const result = await res.json();
-        notify("AI Analysis Completed", `${shipmentId} evaluated: ${result.risk_level} Risk (${result.delay_prediction.delay_probability}% delay probability).`, "success");
+        notify(
+          "Inference Complete",
+          `${shipmentId}: ${result.risk_level} risk (${result.delay_prediction.delay_probability}% delay probability).`,
+          "success"
+        );
         triggerRefresh();
       }
     } catch (e) {
-      notify("Inference Failed", "Could not complete ML inference.", "error");
+      notify("Inference Failed", "Could not run prediction pipeline.", "error");
     } finally {
       setAnalyzingId(null);
     }
@@ -73,261 +85,318 @@ export default function AIIntelligenceDashboard() {
         body: JSON.stringify({
           shipment_id: rec.shipment_id,
           action: rec.action_label,
-          actor_role: rec.target_role
+          actor_role: currentRole.id || rec.target_role
         })
       });
-      notify("Action Executed", `AI recommendation "${rec.title}" dispatched.`, "success");
+      notify("Action Dispatched", `"${rec.title}" logged to ${rec.shipment_id} timeline.`, "success");
       triggerRefresh();
     } catch (e) {
-      notify("Execution Failed", "Could not execute recommendation action.", "error");
+      notify("Execution Failed", "Could not dispatch recommendation action.", "error");
     }
   };
 
-  const filteredShipments = shipments.filter(s => {
-    if (filterRisk !== "All" && s.risk_level !== filterRisk) return false;
-    return true;
-  });
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortField(field);
+      setSortAsc(false);
+    }
+  };
+
+  const filteredShipments = useMemo(() => {
+    const base = shipments.filter(s => filterRisk === "All" || s.risk_level === filterRisk);
+    return [...base].sort((a, b) => {
+      const diff = (a[sortField] ?? 0) - (b[sortField] ?? 0);
+      return sortAsc ? diff : -diff;
+    });
+  }, [shipments, filterRisk, sortField, sortAsc]);
+
+  // Chart 1: Risk Distribution Doughnut
+  const riskDist = summary?.risk_distribution || { Low: 0, Medium: 0, High: 0, Critical: 0 };
+  const doughnutData = {
+    labels: ['Low', 'Medium', 'High', 'Critical'],
+    datasets: [
+      {
+        data: [riskDist.Low || 0, riskDist.Medium || 0, riskDist.High || 0, riskDist.Critical || 0],
+        backgroundColor: ['#10B981', '#F59E0B', '#F97316', '#E11D48'],
+        borderColor: '#FFFFFF',
+        borderWidth: 2,
+        hoverOffset: 4
+      }
+    ]
+  };
+
+  const doughnutOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0F172A',
+        padding: 10,
+        titleFont: { size: 12, weight: '600' },
+        bodyFont: { size: 11 },
+        callbacks: {
+          label: (ctx) => {
+            const total = summary?.total_active_shipments || 1;
+            const pct = Math.round((ctx.raw / total) * 100);
+            return ` ${ctx.label}: ${ctx.raw} shipment(s) (${pct}%)`;
+          }
+        }
+      }
+    }
+  };
+
+  // Chart 2: Delay Probability by Shipment Bar Chart
+  const chartShipments = useMemo(() => {
+    return shipments
+      .filter(s => chartModeFilter === "All" || s.transport_mode === chartModeFilter)
+      .slice(0, 7);
+  }, [shipments, chartModeFilter]);
+
+  const barData = {
+    labels: chartShipments.map(s => s.id.replace('CG-2026-', '#')),
+    datasets: [
+      {
+        label: 'Delay Probability (%)',
+        data: chartShipments.map(s => s.delay_probability),
+        backgroundColor: chartShipments.map(s =>
+          s.delay_probability >= 70 ? '#E11D48' :
+          s.delay_probability >= 45 ? '#F97316' :
+          s.delay_probability >= 25 ? '#F59E0B' : '#2563EB'
+        ),
+        borderRadius: 4,
+        barThickness: 22
+      }
+    ]
+  };
+
+  const barOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0F172A',
+        padding: 10,
+        callbacks: {
+          title: (items) => {
+            const idx = items[0]?.dataIndex;
+            const s = chartShipments[idx];
+            return s ? `${s.id} (${s.origin} -> ${s.destination})` : '';
+          },
+          label: (ctx) => {
+            const s = chartShipments[ctx.dataIndex];
+            return [
+              ` Delay Prob: ${ctx.raw.toFixed(1)}%`,
+              ` Predicted Slippage: ${s?.predicted_delay_hours > 0 ? `+${s.predicted_delay_hours.toFixed(1)}h` : 'On Schedule'}`
+            ];
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { color: '#64748B', font: { size: 11, family: 'JetBrains Mono' } }
+      },
+      y: {
+        min: 0,
+        max: 100,
+        grid: { color: '#F1F5F9' },
+        ticks: {
+          color: '#64748B',
+          font: { size: 10 },
+          callback: (val) => `${val}%`
+        }
+      }
+    }
+  };
 
   return (
-    <div className="p-8 space-y-8 max-w-7xl mx-auto">
-      {/* Page Title & Controls */}
+    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
+      {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black text-[#0A192F] tracking-tight">CargoConnect AI Intelligence</h1>
-            <span className="text-xs font-bold uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-blue-600 fill-current" />
-              Machine Learning Active
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Real-time multi-modal logistics delay probability, regression ETA predictions, and Isolation Forest anomaly tracking.
+          <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">CargoConnect AI Intelligence</h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Delay probability modeling, ETA variance forecasting, and operational anomaly detection across active corridors.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={fetchDashboardData}
             disabled={loading}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
-            <span>Sync Live Telematics</span>
+            <span>Refresh</span>
           </button>
           <button
             onClick={() => handleQuickAnalyze("CG-2026-001")}
             disabled={analyzingId === "CG-2026-001"}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#1D4ED8] hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-semibold transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 fill-current" />
-            <span>{analyzingId === "CG-2026-001" ? "Running ML Pipeline..." : "Analyze CG-2026-001"}</span>
+            <Play className="w-3 h-3 fill-current" />
+            <span>{analyzingId === "CG-2026-001" ? "Analyzing..." : "Run Inference: CG-2026-001"}</span>
           </button>
         </div>
       </div>
 
-      {/* Top 4 KPI Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* KPI 1: Overall Logistics Risk Score */}
-        <div className="cargo-card p-5 relative overflow-hidden cargo-card-hover">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Logistics Risk Score</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-              <Activity className="w-4 h-4" />
-            </div>
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="cargo-card p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Overall Risk Index</span>
+            <Activity className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#0A192F]">{summary?.overall_risk_score ?? 28.5}</span>
-            <span className="text-xs text-slate-400 font-semibold">/ 100</span>
+          <div className="mt-2 flex items-baseline gap-1.5 tabular">
+            <span className="text-2xl font-bold text-slate-900">{summary?.overall_risk_score ?? 0}</span>
+            <span className="text-xs text-slate-400">/ 100</span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> Nominal Tolerance
-            </span>
-            <span className="text-[11px] text-slate-500">Fleet average</span>
-          </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div 
-              className="bg-blue-600 h-full rounded-full transition-all duration-500" 
-              style={{ width: `${Math.min(100, summary?.overall_risk_score || 28.5)}%` }}
-            />
+          <div className="mt-2 text-[11px] text-slate-500">
+            Composite average across {summary?.total_active_shipments ?? 0} consignments
           </div>
         </div>
 
-        {/* KPI 2: Shipments at High Risk */}
-        <div className="cargo-card p-5 relative overflow-hidden cargo-card-hover">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">High & Critical Risk</span>
-            <div className="w-8 h-8 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
+        <div className="cargo-card p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>High & Critical Risk</span>
+            <ShieldAlert className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-rose-600">{summary?.high_risk_count ?? 2}</span>
-            <span className="text-xs text-slate-400 font-semibold">of {summary?.total_active_shipments ?? 7} Active</span>
+          <div className="mt-2 flex items-baseline gap-2 tabular">
+            <span className="text-2xl font-bold text-rose-600">{summary?.high_risk_count ?? 0}</span>
+            <span className="text-xs text-slate-500">shipments flagged</span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">
-              Immediate Attention
-            </span>
-            <span className="text-[11px] text-slate-500">Customs & route holds</span>
-          </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div 
-              className="bg-rose-500 h-full rounded-full transition-all duration-500" 
-              style={{ width: `${((summary?.high_risk_count || 2) / (summary?.total_active_shipments || 7)) * 100}%` }}
-            />
+          <div className="mt-2 text-[11px] text-slate-500">
+            Customs holds or compliance issues
           </div>
         </div>
 
-        {/* KPI 3: Predicted Delays */}
-        <div className="cargo-card p-5 relative overflow-hidden cargo-card-hover">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Predicted Delays</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600">
-              <Clock className="w-4 h-4" />
-            </div>
+        <div className="cargo-card p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Predicted Delays</span>
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-amber-600">{summary?.predicted_delays_count ?? 3}</span>
-            <span className="text-xs text-slate-400 font-semibold">Consignments</span>
+          <div className="mt-2 flex items-baseline gap-2 tabular">
+            <span className="text-2xl font-bold text-amber-600">{summary?.predicted_delays_count ?? 0}</span>
+            <span className="text-xs text-slate-500">&gt; 40% probability</span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
-              Delay Prob &gt; 40%
-            </span>
-            <span className="text-[11px] text-slate-500">Forecasted slippage</span>
-          </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div 
-              className="bg-amber-500 h-full rounded-full transition-all duration-500" 
-              style={{ width: `${((summary?.predicted_delays_count || 3) / (summary?.total_active_shipments || 7)) * 100}%` }}
-            />
+          <div className="mt-2 text-[11px] text-slate-500">
+            Forecasted by Random Forest model
           </div>
         </div>
 
-        {/* KPI 4: AI Detected Anomalies */}
-        <div className="cargo-card p-5 relative overflow-hidden cargo-card-hover">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Detected Anomalies</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
+        <div className="cargo-card p-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>AI-Detected Anomalies</span>
+            <AlertTriangle className="w-4 h-4 text-slate-700" />
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-indigo-700">{summary?.anomalies_count ?? 2}</span>
-            <span className="text-xs text-slate-400 font-semibold">Isolation Forest Flags</span>
+          <div className="mt-2 flex items-baseline gap-2 tabular">
+            <span className="text-2xl font-bold text-slate-900">{summary?.anomalies_count ?? 0}</span>
+            <span className="text-xs text-slate-500">active outliers</span>
           </div>
-          <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
-              Telemetry & Customs
-            </span>
-            <span className="text-[11px] text-slate-500">Inactivity / Rejections</span>
-          </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-            <div className="bg-indigo-600 h-full rounded-full transition-all duration-500" style={{ width: '35%' }} />
+          <div className="mt-2 text-[11px] text-slate-500">
+            Isolation Forest telemetry & gate scan
           </div>
         </div>
       </div>
 
-      {/* Middle Grid: Risk Distribution + Delivery Performance + AI Insights */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Card 1: Shipment Risk Distribution */}
-        <div className="cargo-card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Shipment Risk Distribution</span>
-            </div>
-            <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded">All Modes</span>
+      {/* Charts & Insights Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Risk Distribution Doughnut (4 cols) */}
+        <div className="cargo-card p-5 lg:col-span-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-[13px] font-semibold text-slate-900">Shipment Risk Distribution</h2>
+            <span className="text-[11px] text-slate-500">Click tier to filter</span>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="relative h-44 my-1">
+            <Doughnut data={doughnutData} options={doughnutOptions} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="text-2xl font-bold text-slate-900 tabular">{summary?.total_active_shipments ?? 0}</span>
+              <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Shipments</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 mt-4">
             {[
-              { label: "Low Risk (<25)", count: summary?.risk_distribution?.Low || 3, color: "bg-emerald-500", text: "text-emerald-700", bg: "bg-emerald-50" },
-              { label: "Medium Risk (25-50)", count: summary?.risk_distribution?.Medium || 2, color: "bg-amber-500", text: "text-amber-700", bg: "bg-amber-50" },
-              { label: "High Risk (50-75)", count: summary?.risk_distribution?.High || 1, color: "bg-orange-500", text: "text-orange-700", bg: "bg-orange-50" },
-              { label: "Critical Risk (>75)", count: summary?.risk_distribution?.Critical || 1, color: "bg-rose-500", text: "text-rose-700", bg: "bg-rose-50" },
-            ].map((item, idx) => {
-              const total = summary?.total_active_shipments || 7;
-              const pct = Math.round((item.count / total) * 100);
-              return (
-                <div key={idx} className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-slate-700">{item.label}</span>
-                    <span className={`${item.text} font-bold`}>{item.count} ({pct}%)</span>
-                  </div>
-                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                    <div className={`${item.color} h-full rounded-full transition-all duration-500`} style={{ width: `${pct}%` }}></div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-5 p-3 rounded-xl bg-blue-50/70 border border-blue-200/60 text-[11px] text-blue-900 leading-relaxed">
-            💡 <b>Predictive Insight:</b> High-risk clusters are primarily correlated with customs clearance pending statuses and route inactivity &gt;24h.
+              { key: "Low", dot: "bg-emerald-500", count: riskDist.Low || 0 },
+              { key: "Medium", dot: "bg-amber-500", count: riskDist.Medium || 0 },
+              { key: "High", dot: "bg-orange-500", count: riskDist.High || 0 },
+              { key: "Critical", dot: "bg-rose-600", count: riskDist.Critical || 0 },
+            ].map(item => (
+              <button
+                key={item.key}
+                onClick={() => setFilterRisk(filterRisk === item.key ? "All" : item.key)}
+                className={`flex items-center justify-between px-2.5 py-1.5 rounded-md border text-xs transition-colors ${
+                  filterRisk === item.key
+                    ? "border-blue-500 bg-blue-50/70 text-slate-900 font-semibold"
+                    : "border-slate-200 bg-slate-50/60 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${item.dot}`}></span>
+                  <span>{item.key}</span>
+                </span>
+                <span className="font-mono font-semibold tabular">{item.count}</span>
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Card 2: Predicted Delivery Performance */}
-        <div className="cargo-card p-6">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Predicted Delivery Performance</span>
-            <span className="text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">Regression Model</span>
+        {/* Delay Probability Bar Chart (5 cols) */}
+        <div className="cargo-card p-5 lg:col-span-5 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3 gap-2">
+            <div>
+              <h2 className="text-[13px] font-semibold text-slate-900">Delay Probability by Consignment</h2>
+              <p className="text-[11px] text-slate-500">Live Random Forest predictions across routes</p>
+            </div>
+            <select
+              value={chartModeFilter}
+              onChange={(e) => setChartModeFilter(e.target.value)}
+              className="bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500"
+            >
+              <option value="All">All Modes</option>
+              <option value="Ocean">Ocean</option>
+              <option value="Air">Air</option>
+              <option value="Road">Road</option>
+              <option value="Rail">Rail</option>
+            </select>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-center my-3">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <div className="text-2xl font-black text-emerald-600">{summary?.performance?.on_schedule ?? 4}</div>
-              <div className="text-[10px] font-bold text-slate-500 mt-1 uppercase">On Schedule</div>
-            </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <div className="text-2xl font-black text-amber-600">{summary?.performance?.delayed_expected ?? 2}</div>
-              <div className="text-[10px] font-bold text-slate-500 mt-1 uppercase">Delayed Expected</div>
-            </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <div className="text-2xl font-black text-blue-600">{summary?.performance?.ahead ?? 1}</div>
-              <div className="text-[10px] font-bold text-slate-500 mt-1 uppercase">Ahead</div>
-            </div>
+          <div className="h-52">
+            <Bar data={barData} options={barOptions} />
           </div>
 
-          <div className="space-y-2 mt-4 text-xs">
-            <div className="flex items-center justify-between p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-              <span className="text-slate-600">Model Mean Absolute Error</span>
-              <span className="font-mono font-bold text-slate-800">±3.30 Hours</span>
-            </div>
-            <div className="flex items-center justify-between p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl">
-              <span className="text-slate-600">Cross-Validated R² Score</span>
-              <span className="font-mono font-bold text-emerald-600">0.866 (High Fit)</span>
-            </div>
-          </div>
-
-          <div className="mt-4 text-[11px] text-slate-500 text-center">
-            ETA prediction accounts for transport mode velocities, weather gates, and customs dwell.
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Delivery Forecast: <strong className="text-slate-800">{summary?.performance?.on_schedule ?? 0} On Schedule</strong>, <strong className="text-amber-700">{summary?.performance?.delayed_expected ?? 0} Delayed</strong></span>
+            <span className="font-mono">MAE ±3.3h</span>
           </div>
         </div>
 
-        {/* Card 3: AI Proactive Alerts & Insights */}
-        <div className="cargo-card p-6 flex flex-col justify-between">
+        {/* Operational Insights & Anomalies (3 cols) */}
+        <div className="cargo-card p-5 lg:col-span-3 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">AI Alerts & Insights</span>
-              <span className="text-[10px] font-bold bg-rose-50 text-rose-700 px-2 py-0.5 rounded">Live Stream</span>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[13px] font-semibold text-slate-900">AI Insights & Alerts</h2>
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">Live</span>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {(summary?.recent_insights || []).map((ins, idx) => (
-                <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs hover:border-blue-300 transition-colors">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-slate-900 truncate">{ins.title}</span>
-                    <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
-                      {ins.badge}
-                    </span>
+                <div key={idx} className="p-2.5 rounded-md border border-slate-200 bg-[#F8FAFC] text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900 truncate">{ins.title}</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">{ins.description}</p>
+                  <p className="text-[11px] text-slate-600 mt-1 line-clamp-2 leading-snug">{ins.description}</p>
                   {ins.shipment_id && (
                     <button
                       onClick={() => navigateToShipment(ins.shipment_id)}
-                      className="mt-2 text-[10px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                      className="mt-1.5 text-[11px] font-medium text-blue-700 hover:text-blue-800 inline-flex items-center gap-0.5"
                     >
                       <span>Inspect {ins.shipment_id}</span>
                       <ChevronRight className="w-3 h-3" />
@@ -340,58 +409,57 @@ export default function AIIntelligenceDashboard() {
 
           <button
             onClick={() => navigateToShipment("CG-2026-001")}
-            className="w-full mt-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1"
+            className="w-full mt-4 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors flex items-center justify-center gap-1"
           >
-            <span>Review Focus Consignment (CG-2026-001)</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <span>Open CG-2026-001 Analysis</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />
           </button>
         </div>
       </div>
 
-      {/* Pending AI Recommendations Section */}
-      <div className="cargo-card p-6">
+      {/* Pending Recommendations */}
+      <div className="cargo-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Pending AI Recommendations</h2>
-              <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                {summary?.recommendations?.length || 3} Actionable
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">Automated mitigation directives prioritized by delay probability impact.</p>
+            <h2 className="text-[13px] font-semibold text-slate-900">Pending AI Recommendations</h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Mitigation actions linked to live shipment conditions and stakeholder assignments.
+            </p>
           </div>
+          <span className="text-xs font-medium text-slate-500 tabular">
+            {(summary?.recommendations || []).length} actionable
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {(summary?.recommendations || []).map(rec => (
-            <div key={rec.id} className="p-4 rounded-xl border border-slate-200 bg-white hover:shadow-md transition-all flex flex-col justify-between">
+          {(summary?.recommendations || []).slice(0, 3).map(rec => (
+            <div key={rec.id} className="p-4 rounded-md border border-slate-200 bg-[#F8FAFC]/60 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="font-mono text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                  <button
+                    onClick={() => navigateToShipment(rec.shipment_id)}
+                    className="font-mono text-[11px] font-semibold text-blue-700 hover:underline"
+                  >
                     {rec.shipment_id}
-                  </span>
-                  <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded ${
-                    rec.priority === "High" || rec.priority === "Critical" 
-                      ? "bg-rose-50 text-rose-700 border border-rose-200" 
-                      : "bg-amber-50 text-amber-700 border border-amber-200"
+                  </button>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${
+                    rec.priority === "Critical" ? "badge-critical" :
+                    rec.priority === "High" ? "badge-high" : "badge-medium"
                   }`}>
-                    {rec.priority} Priority
+                    {rec.priority}
                   </span>
                 </div>
-                <h4 className="text-xs font-bold text-slate-900 leading-snug">{rec.title}</h4>
+                <h4 className="text-xs font-semibold text-slate-900">{rec.title}</h4>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">{rec.explanation}</p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[10px] font-semibold text-slate-500">
-                  Target: <b>{rec.target_role}</b>
-                </span>
+              <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between">
+                <span className="text-[11px] text-slate-500">Owner: <strong className="text-slate-700">{rec.target_role}</strong></span>
                 <button
                   onClick={() => handleExecuteRec(rec)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs transition-colors"
+                  className="px-2.5 py-1 rounded-md bg-[#1D4ED8] hover:bg-blue-800 text-white text-[11px] font-medium transition-colors"
                 >
-                  <span>{rec.action_label}</span>
-                  <ArrowUpRight className="w-3 h-3" />
+                  {rec.action_label}
                 </button>
               </div>
             </div>
@@ -399,23 +467,22 @@ export default function AIIntelligenceDashboard() {
         </div>
       </div>
 
-      {/* Shipment-Level AI Risk Analysis Table */}
+      {/* Fleet Risk Matrix Table */}
       <div className="cargo-card overflow-hidden">
-        <div className="p-6 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Fleet Shipment Risk Matrix</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Live machine learning inference parameters and anomaly indicators.</p>
+            <h2 className="text-[13px] font-semibold text-slate-900">Fleet Risk Matrix</h2>
+            <p className="text-[11px] text-slate-500 mt-0.5">Click column headers to sort by model risk score, delay probability, or predicted delay.</p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">Risk Filter:</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
             {["All", "Critical", "High", "Medium", "Low"].map(r => (
               <button
                 key={r}
                 onClick={() => setFilterRisk(r)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                   filterRisk === r
-                    ? "bg-[#0A192F] text-white shadow-xs"
+                    ? "bg-[#0F172A] text-white"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
@@ -427,49 +494,78 @@ export default function AIIntelligenceDashboard() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-500 font-bold uppercase tracking-wider border-b border-[#E2E8F0] text-[10px]">
+            <thead className="bg-[#F8FAFC] text-slate-500 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
               <tr>
-                <th className="py-3 px-6">Shipment ID & Title</th>
-                <th className="py-3 px-4">Route & Mode</th>
-                <th className="py-3 px-4">Status & Location</th>
-                <th className="py-3 px-4">AI Risk Classification</th>
-                <th className="py-3 px-4">Delay Probability</th>
-                <th className="py-3 px-4">Predicted Slippage</th>
-                <th className="py-3 px-6 text-right">Actions</th>
+                <th className="py-2.5 px-5">Shipment</th>
+                <th className="py-2.5 px-4">Corridor & Mode</th>
+                <th className="py-2.5 px-4">Operational Status</th>
+                <th
+                  onClick={() => handleSort("risk_score")}
+                  className="py-2.5 px-4 cursor-pointer hover:text-slate-900 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    Risk Score
+                    <ArrowUpDown className="w-3 h-3" />
+                  </span>
+                </th>
+                <th
+                  onClick={() => handleSort("delay_probability")}
+                  className="py-2.5 px-4 cursor-pointer hover:text-slate-900 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    Delay Prob
+                    <ArrowUpDown className="w-3 h-3" />
+                  </span>
+                </th>
+                <th
+                  onClick={() => handleSort("predicted_delay_hours")}
+                  className="py-2.5 px-4 cursor-pointer hover:text-slate-900 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    ETA Delta
+                    <ArrowUpDown className="w-3 h-3" />
+                  </span>
+                </th>
+                <th className="py-2.5 px-5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-slate-200">
               {filteredShipments.map(s => {
-                const badgeClass = 
+                const badgeClass =
                   s.risk_level === "Critical" ? "badge-critical" :
                   s.risk_level === "High" ? "badge-high" :
                   s.risk_level === "Medium" ? "badge-medium" : "badge-low";
 
                 return (
-                  <tr key={s.id} className="hover:bg-blue-50/40 transition-colors">
-                    <td className="py-3.5 px-6 font-medium">
-                      <div className="font-mono font-bold text-blue-700">{s.id}</div>
-                      <div className="text-slate-600 truncate max-w-[200px] text-[11px]">{s.title}</div>
+                  <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-3 px-5">
+                      <button
+                        onClick={() => navigateToShipment(s.id, "shipment-detail")}
+                        className="font-mono font-semibold text-blue-700 hover:underline"
+                      >
+                        {s.id}
+                      </button>
+                      <div className="text-slate-600 truncate max-w-[210px] text-[11px]">{s.title}</div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800">{s.origin} ➔ {s.destination}</div>
-                      <div className="text-[11px] text-slate-500">{s.transport_mode} • {s.carrier_name}</div>
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-slate-800">{s.origin} -&gt; {s.destination}</div>
+                      <div className="text-[11px] text-slate-500">{s.transport_mode} · {s.carrier_name}</div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">
+                    <td className="py-3 px-4">
+                      <span className="font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px]">
                         {s.status}
                       </span>
-                      <div className="text-[11px] text-slate-500 truncate max-w-[150px] mt-0.5">{s.current_location}</div>
+                      <div className="text-[11px] text-slate-500 truncate max-w-[160px] mt-0.5">{s.current_location}</div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wide ${badgeClass}`}>
-                        {s.risk_level} ({s.risk_score.toFixed(0)}/100)
+                    <td className="py-3 px-4 tabular">
+                      <span className={`px-2 py-0.5 rounded text-[11px] ${badgeClass}`}>
+                        {s.risk_level} · {s.risk_score.toFixed(0)}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-semibold">
+                    <td className="py-3 px-4 tabular">
                       <div className="flex items-center gap-2">
-                        <div className="w-16 bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                          <div 
+                        <div className="w-14 bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                          <div
                             className={`h-full ${s.delay_probability > 50 ? "bg-rose-500" : s.delay_probability > 25 ? "bg-amber-500" : "bg-emerald-500"}`}
                             style={{ width: `${s.delay_probability}%` }}
                           />
@@ -477,26 +573,26 @@ export default function AIIntelligenceDashboard() {
                         <span className="font-mono text-slate-800">{s.delay_probability.toFixed(0)}%</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold">
+                    <td className="py-3 px-4 font-mono tabular">
                       {s.predicted_delay_hours > 0 ? (
-                        <span className="text-rose-600">+{s.predicted_delay_hours.toFixed(1)} hrs</span>
+                        <span className="text-rose-600 font-medium">+{s.predicted_delay_hours.toFixed(1)}h</span>
                       ) : (
-                        <span className="text-emerald-600">On Track ({s.predicted_delay_hours.toFixed(1)}h)</span>
+                        <span className="text-emerald-700 font-medium">{s.predicted_delay_hours.toFixed(1)}h</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-6 text-right space-x-2">
+                    <td className="py-3 px-5 text-right space-x-1.5 whitespace-nowrap">
                       <button
                         onClick={() => handleQuickAnalyze(s.id)}
                         disabled={analyzingId === s.id}
-                        className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] font-semibold transition-colors"
+                        className="px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 text-[11px] font-medium transition-colors"
                       >
-                        {analyzingId === s.id ? "Inferring..." : "Analyze AI"}
+                        {analyzingId === s.id ? "Running..." : "Run AI"}
                       </button>
                       <button
                         onClick={() => navigateToShipment(s.id, "shipment-detail")}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors"
+                        className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors"
                       >
-                        Details
+                        Open
                       </button>
                     </td>
                   </tr>
