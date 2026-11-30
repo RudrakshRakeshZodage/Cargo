@@ -86,7 +86,7 @@ Open **`http://localhost:3000`** (requests are proxied to port 8000).
 
 ---
 
-## 📊 Database & Seed Scenarios
+## 📊 Database & Seed Scenarios.
 
 Database: **SQLite with SQLAlchemy 2.0** (`backend/cargoconnect.db`).
 Pre-seeded with 7 multi-modal shipments spanning **Air**, **Ocean**, **Road**, and **Rail**:
