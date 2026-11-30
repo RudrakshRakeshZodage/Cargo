@@ -2,7 +2,7 @@
 
 **One Shipment. One Connected Platform. Intelligent Logistics.**
 
-CargoConnect is a production-grade AI-powered logistics collaboration and predictive intelligence platform that unites **Exporters**, **Freight Forwarders**, **Customs Brokers**, **Transporters**, and **Consignees** in a single synchronized operational ecosystem.
+CargoConnect is a production-grade AI-powered logistics collaboration and predictive intelligence platform that unites **Exporters**, **Freight Forwarders**, **Customs Brokers**, **Transporters**, and **Consignees** in a single synchronized operational ecosystem..
 
 ---
 
